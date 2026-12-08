@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f7a5c"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
+<title>Jamaah Umroh</title>
+<style>
+:root{--bg:#f4f6f5;--cd:#fff;--tx:#1b2b26;--mu:#6b7c76;--pr:#0f7a5c;--wn:#c2410c;--bd:#e2e8e5}
+@media(prefers-color-scheme:dark){:root{--bg:#121a17;--cd:#1b2622;--tx:#e8f0ec;--mu:#93a59d;--pr:#34c79a;--wn:#fb923c;--bd:#2b3a35}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--tx);padding-bottom:150px}
+header{padding:calc(14px + env(safe-area-inset-top)) 16px 12px;background:var(--pr);color:#fff;font-size:18px}header small{display:block;opacity:.85;font-size:13px}
+main{padding:12px}.card{background:var(--cd);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:10px}
+.nm{font-weight:700}.mu{color:var(--mu);font-size:13px}.due{color:var(--wn);font-weight:600}.e{text-align:center;color:var(--mu);padding:30px 0}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.r2{display:flex;gap:8px}
+button,.btn{border:0;border-radius:8px;padding:10px 12px;font:inherit;font-weight:600;background:var(--pr);color:#fff;text-decoration:none}
+.sec{background:none;color:var(--tx);border:1px solid var(--bd)}
+input,select,textarea{width:100%;padding:11px;margin:4px 0 10px;border:1px solid var(--bd);border-radius:8px;background:var(--cd);color:var(--tx);font:inherit}
+label{font-size:13px;color:var(--mu)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--cd);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;color:var(--mu);border-radius:0;padding:14px 0}nav .on{color:var(--pr);box-shadow:inset 0 3px 0 var(--pr)}
+.fab{position:fixed;right:16px;bottom:calc(70px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;font-size:26px;padding:0;box-shadow:0 4px 14px #0004}
+.fab.c{bottom:calc(138px + env(safe-area-inset-bottom));background:var(--cd);color:var(--tx);border:1px solid var(--bd);font-size:22px}
+#bg{display:none;position:fixed;inset:0;background:#0006;z-index:5}
+#sh{display:none;position:fixed;left:0;right:0;bottom:0;max-height:88%;overflow:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));z-index:6}
+.b{padding:8px 12px;border-radius:12px;margin:6px 0;max-width:88%;background:var(--cd);border:1px solid var(--bd);white-space:pre-wrap}.b.u{margin-left:auto;background:var(--pr);color:#fff;border:0}
+</style></head><body>
+<header><b>Jamaah Umroh</b><small id="sub">Memuat…</small></header>
+<main id="m"></main>
+<nav><button id="t0" onclick="tab(0)">📞 Hari Ini</button><button id="t1" onclick="tab(1)">👥 Semua</button><button id="t2" onclick="tab(2)">✅ Closing</button></nav>
+<button class="fab c" onclick="op('c')">💬</button><button class="fab" onclick="op('f')">＋</button>
+<div id="bg" onclick="cl()"></div><div id="sh"></div>
+<script>
+const API='https://script.google.com/macros/s/AKfycbysgEdToZVZUmXRA-fRytCDfJtBaZbwnq40sizJoBcRx51ide9XaGuG_kBKhb6HZxkK/exec';
+const MN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const $=id=>document.getElementById(id),today=new Date().toLocaleDateString('sv-SE');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const wa=n=>{n=String(n).replace(/\D/g,'');return n.startsWith('0')?'62'+n.slice(1):n};
+const isDue=j=>j.status==='Prospek'&&j.next&&j.next<=today;
+let PIN=localStorage.pin||'',D=[],C=[],T=0;
+
+async function api(a,p={}){
+  const r=await fetch(API+'?a='+a+'&pin='+encodeURIComponent(PIN)+'&p='+encodeURIComponent(JSON.stringify(p)));
+  const j=await r.json();
+  if(j.error){if(j.error==='PIN salah')localStorage.removeItem('pin');throw new Error(j.error)}
+  return j}
+function busy(b){document.body.style.opacity=b?.6:1}
+function act(a,p){busy(1);api(a,p).then(d=>{D=d;busy(0);render()}).catch(e=>{busy(0);alert(e.message)})}
+function links(t){return `<a class="btn" href="tel:+${wa(t)}">Telp</a><a class="btn" href="https://wa.me/${wa(t)}" target="_blank">WA</a>`}
+
+function card(j){return `<div class="card"><div class="nm">${esc(j.nama)}</div>
+<div class="mu">${esc(j.telp)} · ${esc(j.paket)} · ${j.jumlah} orang</div>
+<div class="mu ${isDue(j)?'due':''}">Call berikutnya ${esc(j.next)||'-'} (tiap ${j.interval} hari) · ${esc(j.status)}</div>
+${j.catatan?`<div class="mu">📝 ${esc(j.catatan)}</div>`:''}
+<input id="n${j.id}" placeholder="Catatan hasil call (opsional)" style="margin:10px 0 0">
+<div class="row">${links(j.telp)}<button onclick="act('called',{id:'${j.id}',note:$('n${j.id}').value})">✓ Sudah call</button></div>
+<div class="row"><button class="sec" onclick="act('status',{id:'${j.id}',status:'Closing'})">Closing</button>
+<button class="sec" onclick="act('status',{id:'${j.id}',status:'Batal'})">Batal</button>
+<button class="sec" onclick="act('status',{id:'${j.id}',status:'Prospek'})">Prospek</button>
+<button class="sec" onclick="if(this.dataset.s)act('del',{id:'${j.id}'});else{this.dataset.s=1;this.textContent='Yakin?'}">Hapus</button></div></div>`}
+function crow(c){return `<div class="card"><div class="nm">${esc(c.nama)}</div>
+<div class="mu">${c.pax} orang · Rp ${c.harga.toLocaleString('id-ID')} · closing ${c.tgl}</div><div class="row">${links(c.telp)}</div></div>`}
+
+function tab(i){T=i;render()}
+function render(){
+  [0,1,2].forEach(i=>$('t'+i).className=i===T?'on':'');
+  const due=D.filter(isDue);$('sub').textContent=`${due.length} perlu di-call · ${D.length} prospek · ${C.length} closing`;
+  const m=$('m');
+  if(T===0)m.innerHTML=due.length?due.map(card).join(''):'<p class="e">Tidak ada call hari ini 🎉</p>';
+  if(T===1){m.innerHTML='<input id="q" placeholder="Cari nama / paket…" oninput="fl()"><div id="l"></div>';fl()}
+  if(T===2){const ys=[...new Set(C.map(c=>c.tgl.slice(0,4)))].sort().reverse();
+    m.innerHTML=`<div class="r2"><select id="y" onchange="fc()"><option value="">Semua tahun</option>${ys.map(y=>`<option>${y}</option>`).join('')}</select>
+<select id="mo" onchange="fc()"><option value="">Semua bulan</option>${MN.map((n,i)=>`<option value="${i+1}">${n}</option>`).join('')}</select></div>
+<input id="cq" placeholder="Cari nama closing…" oninput="fc()"><div id="cs" class="mu" style="margin-bottom:8px"></div><div id="cl"></div>`;fc()}
+}
+function fl(){const q=$('q').value.toLowerCase(),r=D.filter(j=>(j.nama+j.paket).toLowerCase().includes(q));
+  $('l').innerHTML=r.map(card).join('')||'<p class="e">Belum ada data</p>'}
+function fc(){const y=$('y').value,mo=$('mo').value,q=$('cq').value.toLowerCase();
+  const r=C.filter(c=>(!y||c.tgl.slice(0,4)===y)&&(!mo||+c.tgl.slice(5,7)===+mo)&&c.nama.toLowerCase().includes(q));
+  $('cs').textContent=`${r.length} closing · ${r.reduce((a,c)=>a+c.pax,0)} orang`;
+  $('cl').innerHTML=r.map(crow).join('')||'<p class="e">Tidak ada data</p>'}
+
+function op(k){$('bg').style.display=$('sh').style.display='block';
+  $('sh').innerHTML=k==='f'?`<b>Tambah jamaah</b><br><br>
+<label>Nama</label><input id="a1"><label>Nomor telepon</label><input id="a2" type="tel" placeholder="08xxxxxxxxxx">
+<label>Paket diminati</label><input id="a3"><label>Jumlah orang</label><input id="a4" type="number" min="1" value="1">
+<label>Pengingat sales call tiap … hari</label><input id="a5" type="number" min="1" value="7">
+<label>Catatan (opsional)</label><textarea id="a6" rows="2"></textarea><button style="width:100%" onclick="save()">Simpan</button>`
+  :`<b>Tanya agen</b><div id="ch"></div><input id="cm" placeholder="mis. closing Maret 2024" onkeydown="if(event.key==='Enter')send()"><button style="width:100%" onclick="send()">Kirim</button>`}
+function cl(){$('bg').style.display=$('sh').style.display='none'}
+function save(){const v=i=>$('a'+i).value.trim();if(!v(1)||!v(2))return alert('Nama dan nomor wajib diisi');
+  act('add',{nama:v(1),telp:v(2),paket:v(3),jumlah:+v(4)||1,interval:+v(5)||7,catatan:v(6)});cl();T=0}
+async function send(){const i=$('cm'),q=i.value.trim();if(!q)return;i.value='';
+  $('ch').innerHTML+=`<div class="b u">${esc(q)}</div>`;
+  try{const r=await api('chat',{q});
+    $('ch').innerHTML+=`<div class="b">${esc(r.text)}</div>`+(r.items||[]).map(x=>`<div class="card"><div class="nm">${esc(x.nama)}</div><div class="mu">${esc(x.info)}</div><div class="row">${links(x.telp)}</div></div>`).join('');
+    if(/dicatat/.test(r.text))api('list').then(d=>{D=d;render()})
+  }catch(e){$('ch').innerHTML+=`<div class="b">⚠️ ${esc(e.message)}</div>`}}
+
+async function init(){
+  if(!PIN){PIN=prompt('Masukkan PIN')||'';localStorage.pin=PIN}
+  try{[D,C]=await Promise.all([api('list'),api('closing')]);render()}
+  catch(e){$('m').innerHTML=`<p class="e">⚠️ ${esc(e.message)}<br><br><button onclick="PIN='';init()">Coba lagi</button></p>`;$('sub').textContent='Gagal memuat'}}
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+init();
+</script></body></html>
