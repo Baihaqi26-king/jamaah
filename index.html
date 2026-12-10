@@ -47,23 +47,29 @@ function busy(b){document.body.style.opacity=b?.6:1}
 function act(a,p){busy(1);api(a,p).then(d=>{D=d;busy(0);render()}).catch(e=>{busy(0);alert(e.message)})}
 function links(t){return `<a class="btn" href="tel:+${wa(t)}">Telp</a><a class="btn" href="https://wa.me/${wa(t)}" target="_blank">WA</a>`}
 
+const JM=v=>v==='08-10 pagi'?'Pagi 08.00–10.00':v==='19-21 malam'?'Malam 19.00–21.00':'';
+const JO=v=>`<option value="08-10 pagi" ${v==='08-10 pagi'?'selected':''}>Pagi 08.00–10.00</option><option value="19-21 malam" ${v==='19-21 malam'?'selected':''}>Malam 19.00–21.00</option>`;
 function card(j){return `<div class="card"><div class="nm">${esc(j.nama)}</div>
-<div class="mu">${esc(j.telp)} · ${esc(j.paket)} · ${j.jumlah} orang</div>
-<div class="mu ${isDue(j)?'due':''}">Call berikutnya ${esc(j.next)||'-'} (tiap ${j.interval} hari) · ${esc(j.status)}</div>
+<div class="mu">${esc(j.telp)}${j.paket?' · '+esc(j.paket):''}</div>
+<div class="mu ${isDue(j)?'due':''}">${j.next?'Call: '+esc(j.next)+' · '+(JM(j.jam)||'jam bebas'):'Belum ada jadwal'} · ${esc(j.status)}</div>
 ${j.catatan?`<div class="mu">📝 ${esc(j.catatan)}</div>`:''}
-<input id="n${j.id}" placeholder="Catatan hasil call (opsional)" style="margin:10px 0 0">
-<div class="row">${links(j.telp)}<button onclick="act('called',{id:'${j.id}',note:$('n${j.id}').value})">✓ Sudah call</button></div>
+<label style="display:block;margin-top:10px">Jadwal call berikutnya (opsional)</label>
+<div class="r2"><input id="d${j.id}" type="date"><select id="j${j.id}">${JO(j.jam)}</select></div>
+<input id="n${j.id}" placeholder="Catatan hasil call (opsional)" style="margin:0">
+<div class="row">${links(j.telp)}<button onclick="done('${j.id}')">✓ Sudah call</button><button class="sec" onclick="sched('${j.id}')">📅 Simpan jadwal</button></div>
 <div class="row"><button class="sec" onclick="act('status',{id:'${j.id}',status:'Closing'})">Closing</button>
 <button class="sec" onclick="act('status',{id:'${j.id}',status:'Batal'})">Batal</button>
 <button class="sec" onclick="act('status',{id:'${j.id}',status:'Prospek'})">Prospek</button>
 <button class="sec" onclick="if(this.dataset.s)act('del',{id:'${j.id}'});else{this.dataset.s=1;this.textContent='Yakin?'}">Hapus</button></div></div>`}
+function done(id){act('called',{id,note:$('n'+id).value,next:$('d'+id).value,jam:$('j'+id).value})}
+function sched(id){const n=$('d'+id).value;if(!n)return alert('Pilih tanggal dulu');act('resched',{id,next:n,jam:$('j'+id).value})}
 function crow(c){return `<div class="card"><div class="nm">${esc(c.nama)}</div>
 <div class="mu">${c.pax} orang · Rp ${c.harga.toLocaleString('id-ID')} · closing ${c.tgl}</div><div class="row">${links(c.telp)}</div></div>`}
 
 function tab(i){T=i;render()}
 function render(){
   [0,1,2].forEach(i=>$('t'+i).className=i===T?'on':'');
-  const due=D.filter(isDue);$('sub').textContent=`${due.length} perlu di-call · ${D.length} prospek · ${C.length} closing`;
+  const due=D.filter(isDue).sort((a,b)=>(a.next+a.jam).localeCompare(b.next+b.jam));$('sub').textContent=`${due.length} perlu di-call · ${D.length} prospek · ${C.length} closing`;
   const m=$('m');
   if(T===0)m.innerHTML=due.length?due.map(card).join(''):'<p class="e">Tidak ada call hari ini 🎉</p>';
   if(T===1){m.innerHTML='<input id="q" placeholder="Cari nama / paket…" oninput="fl()"><div id="l"></div>';fl()}
@@ -82,13 +88,13 @@ function fc(){const y=$('y').value,mo=$('mo').value,q=$('cq').value.toLowerCase(
 function op(k){$('bg').style.display=$('sh').style.display='block';
   $('sh').innerHTML=k==='f'?`<b>Tambah jamaah</b><br><br>
 <label>Nama</label><input id="a1"><label>Nomor telepon</label><input id="a2" type="tel" placeholder="08xxxxxxxxxx">
-<label>Paket diminati</label><input id="a3"><label>Jumlah orang</label><input id="a4" type="number" min="1" value="1">
-<label>Pengingat sales call tiap … hari</label><input id="a5" type="number" min="1" value="7">
+<label>Paket diminati</label><input id="a3">
+<label>Pengingat sales call</label><div class="r2"><input id="a4" type="date" value="${new Date(Date.now()+864e5).toLocaleDateString('sv-SE')}"><select id="a5">${JO('')}</select></div>
 <label>Catatan (opsional)</label><textarea id="a6" rows="2"></textarea><button style="width:100%" onclick="save()">Simpan</button>`
   :`<b>Tanya agen</b><div id="ch"></div><input id="cm" placeholder="mis. closing Maret 2024" onkeydown="if(event.key==='Enter')send()"><button style="width:100%" onclick="send()">Kirim</button>`}
 function cl(){$('bg').style.display=$('sh').style.display='none'}
 function save(){const v=i=>$('a'+i).value.trim();if(!v(1)||!v(2))return alert('Nama dan nomor wajib diisi');
-  act('add',{nama:v(1),telp:v(2),paket:v(3),jumlah:+v(4)||1,interval:+v(5)||7,catatan:v(6)});cl();T=0}
+  if(!v(4))return alert('Pilih tanggal pengingat');act('add',{nama:v(1),telp:v(2),paket:v(3),next:v(4),jam:v(5),catatan:v(6)});cl();T=0}
 async function send(){const i=$('cm'),q=i.value.trim();if(!q)return;i.value='';
   $('ch').innerHTML+=`<div class="b u">${esc(q)}</div>`;
   try{const r=await api('chat',{q});
